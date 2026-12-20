@@ -1,4 +1,4 @@
-import { Chat } from 'chat'
+import { Chat, type Message, type Thread } from 'chat'
 import { createSlackAdapter } from '@chat-adapter/slack'
 import { createMemoryState } from '@chat-adapter/state-memory'
 import { meetingAssistantAgent } from './mastra/agents/meeting-assistant-agent'
@@ -12,9 +12,15 @@ export const bot = new Chat({
   state: createMemoryState(),
 })
 
-async function reply(threadId: string, authorId: string, text: string) {
+// Memory scoping:
+// - thread   = this Slack thread (conversation history)
+// - resource = the channel in shared channels (team-wide memory), the user in DMs
+async function reply(thread: Thread, message: Message) {
+  const resourceId = thread.isDM ? message.author.userId : thread.channelId
+  // Prefix the author so the model knows who said what in a shared thread.
+  const text = `${message.author.fullName || message.author.userName}: ${message.text}`
   const result = await meetingAssistantAgent.generate(text, {
-    memory: { thread: threadId, resource: authorId },
+    memory: { thread: thread.id, resource: resourceId },
   })
   return result.text
 }
@@ -23,12 +29,12 @@ async function reply(threadId: string, authorId: string, text: string) {
 bot.onNewMention(async (thread, message) => {
   await thread.subscribe()
   await thread.startTyping()
-  await thread.post({ markdown: await reply(thread.id, message.author.userId, message.text) })
+  await thread.post({ markdown: await reply(thread, message) })
 })
 
 // Every later message in a subscribed thread (no @mention needed).
 bot.onSubscribedMessage(async (thread, message) => {
   if (message.author.isMe) return
   await thread.startTyping()
-  await thread.post({ markdown: await reply(thread.id, message.author.userId, message.text) })
+  await thread.post({ markdown: await reply(thread, message) })
 })
