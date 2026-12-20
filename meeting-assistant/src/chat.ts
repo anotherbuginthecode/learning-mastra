@@ -20,7 +20,8 @@ async function reply(thread: Thread, message: Message) {
   // Prefix the author so the model knows who said what in a shared thread.
   const text = `${message.author.fullName || message.author.userName}: ${message.text}`
   const result = await meetingAssistantAgent.generate(text, {
-    memory: { thread: thread.id, resource: resourceId },
+    // Include the resource in the thread id: Mastra pins a thread to the resource that created it.
+    memory: { thread: `${resourceId}:${thread.id}`, resource: resourceId },
   })
   return result.text
 }

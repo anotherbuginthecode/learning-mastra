@@ -1,6 +1,7 @@
 import { Agent } from '@mastra/core/agent'
 import { Memory } from '@mastra/memory'
 import { searchWeb } from '../tools/research-tool'
+import { LibSQLVector, LibSQLStore } from '@mastra/libsql'
 
 const MODEL = 'openai/gpt-5.4-mini'
 
@@ -43,7 +44,23 @@ export const meetingAssistantAgent = new Agent({
   tools: { searchWeb },
   model: MODEL,
   memory: new Memory({
+    vector: new LibSQLVector({
+      id: "memory-vector",
+      url: "file:./mastra.db",
+    }),
+    storage: new LibSQLStore({
+      id: "memory-store",
+      url: "file:./mastra.db",
+    }),
+    embedder: 'openai/text-embedding-3-small',
     options: {
+      messageHistory: { maxTokens: 8000 },
+      semanticRecall: {
+        topK: 5,
+        messageRange: 2,
+        // Default is 'thread', which can't see anything said in other threads.
+        scope: 'resource',
+      },
       workingMemory: {
         enabled: true,
         scope: 'resource',
